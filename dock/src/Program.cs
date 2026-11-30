@@ -1810,6 +1810,10 @@ namespace Launcher
                     switch (action)
                     {
                         case HomeAction.Apps: OpenAllApps(); break;
+                        case HomeAction.LiveTv:
+                            var live = Array.Find(_inputs, a => a.SourceType == 0);
+                            if (live != null) Activate(live); else OpenInputs();
+                            break;
                         case HomeAction.Inputs: OpenInputs(); break;
                         case HomeAction.Settings:
                             if (_cards.Length == 0) OpenAllApps();

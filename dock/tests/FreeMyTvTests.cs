@@ -18,11 +18,12 @@ namespace Launcher.Tests
                 T.Eq(entry, model.Favorites[7], "visible app is the launched entry");
                 model.Key("Up", out _);
                 T.Eq(model.Row, 0, "skip an empty recommendations row");
+                model.Column = 0;
+                T.Eq(model.Key("Return", out _), HomeAction.LiveTv, "TV icon uses the live TV input");
                 model.Column = 1;
                 T.Eq(model.Key("Return", out _), HomeAction.Inputs, "reuse Vetro sources");
                 model.Key("Down", out _);
                 model.Key("Down", out _);
-                model.Key("Left", out _);
                 T.Eq(model.Key("Return", out _), HomeAction.Apps, "reuse Vetro catalog and favorites editor");
                 model.Key("Right", out _);
                 T.Eq(model.Key("Return", out _), HomeAction.Samsung, "keep the original Home accessible");
@@ -32,6 +33,7 @@ namespace Launcher.Tests
             {
                 var model = new FreeMyTvHome { Apps = new[] { App("Áudio"), App("Vídeo") } };
                 model.Reset();
+                model.Key("Down", out _);
                 model.Key("Return", out _);
                 T.True(model.Searching, "search page opens");
                 model.Key("Return", out _);
@@ -41,7 +43,24 @@ namespace Launcher.Tests
                 T.Eq(model.Key("Return", out AppEntry entry), HomeAction.Launch, "search result is actionable");
                 T.Eq(entry.Label, "Áudio", "same entry as catalog");
                 model.Key("XF86Back", out _);
-                T.True(!model.Searching && model.IsFocused(0, 0), "Back returns to the Search button");
+                T.True(!model.Searching && model.IsFocused(3, 0), "Back returns to the Search button");
+            });
+
+            T.Run("Free My TV: YouTube Home tile prefers the installed TizenTube app", () =>
+            {
+                var tube = new AppEntry("tizentube", "TizenTube", "fake.TizenTube", null);
+                var stock = new AppEntry("youtube", "YouTube", "9Ur5IzDKqV.TizenYouTube", null);
+                var kids = new AppEntry("youtubekids", "YouTube Kids", "fixture.YouTubeKids", null);
+                var row = new[] { App("Netflix"), stock, kids };
+                T.True(FreeMyTvHome.HomeFavorites(row, row).SequenceEqual(row), "original row when TizenTube is absent");
+                var favorites = FreeMyTvHome.HomeFavorites(row, new[] { stock, tube, kids });
+                T.True(favorites.SequenceEqual(new[] { row[0], tube, kids }), "own tile replaces stock YouTube and leaves YouTube Kids");
+                T.Eq(FreeMyTvHome.HomeFavorites(new[] { row[0], kids }, new[] { tube })[2], tube, "pin it even when the original tile is absent");
+                var model = new FreeMyTvHome { Favorites = favorites };
+                model.Reset();
+                model.Key("Right", out _);
+                T.Eq(model.Key("Return", out AppEntry entry), HomeAction.Launch, "YouTube-branded tile launches an app");
+                T.Eq(entry.AppId, tube.AppId, "launch ID is TizenTube's");
             });
 
             T.Run("Free My TV: local greeting changes at 05:00, noon and 18:00", () =>

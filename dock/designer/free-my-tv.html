@@ -18,8 +18,9 @@
   nav, .picks, .favorites, .links { position: absolute; display: flex; }
   nav { top: 79px; right: 72px; gap: 12px; }
   .panel { border: 4px solid #182638; background: #121d2c; }
-  .shortcut { width: 180px; height: 66px; padding: 0 11px;
+  .shortcut { width: 196px; height: 66px; padding: 0 11px; gap: 11px; white-space: nowrap;
     display: flex; align-items: center; font-size: 24px; font-weight: 600; }
+  .shortcut img { width: 30px; height: 30px; object-fit: contain; flex: none; }
   .picks { left: 72px; top: 312px; gap: 24px; }
   .section-rule { position: absolute; top: 287px; left: 72px; width: 64px; height: 3px; background: #38c4f4; }
   .pick { width: 576px; height: 420px; overflow: hidden; }
@@ -34,6 +35,7 @@
   .tile { width: 276px; height: 136px; display: flex; align-items: center;
     padding: 0 12px; gap: 16px; font-size: 24px; font-weight: 600; }
   .tile img { width: 76px; height: 76px; object-fit: contain; padding: 7px; border-radius: 10px; background: #0c1725; }
+  .tile img.youtube { padding: 9px; background: transparent; }
   .selected { border-color: #42ccf9; background: #16304a; }
   footer { position: absolute; left: 72px; right: 72px; top: 988px; height: 46px;
     display: flex; align-items: center; font-size: 22px; color: #9bafc6; }
@@ -46,9 +48,9 @@
     <h1>Boa noite</h1>
     <p class="clock">19:42</p><p class="weather">São Paulo &nbsp; · &nbsp; 23 °C &nbsp; · &nbsp; Nuvens</p>
     <nav aria-label="Atalhos">
-      <div class="panel shortcut">Buscar</div>
-      <div class="panel shortcut">Entradas</div>
-      <div class="panel shortcut">Controles</div>
+      <div class="panel shortcut"><img src="../res/free-my-tv/live_tv.png" alt="">TV ao vivo</div>
+      <div class="panel shortcut"><img src="../res/free-my-tv/hdmi.png" alt="">Entradas</div>
+      <div class="panel shortcut"><img src="../res/free-my-tv/settings.png" alt="">Controles</div>
     </nav>
   </header>
   <h2>Filmes para assistir</h2>
@@ -63,7 +65,7 @@
     <div class="favorites">
       <div class="panel tile selected"><img src="free-my-tv-assets/netflix.svg" alt="">Netflix</div>
       <div class="panel tile"><img src="free-my-tv-assets/prime.png" alt="">Prime Video</div>
-      <div class="panel tile"><img src="free-my-tv-assets/youtube.png" alt="">YouTube</div>
+      <div class="panel tile"><img class="youtube" src="../res/free-my-tv/youtube.png" alt="">YouTube</div>
       <div class="panel tile"><img src="free-my-tv-assets/max.svg" alt="">HBO Max</div>
       <div class="panel tile"><img src="free-my-tv-assets/spotify.svg" alt="">Spotify</div>
       <div class="panel tile"><img src="free-my-tv-assets/appletv.svg" alt="">Apple TV</div>
@@ -71,7 +73,7 @@
   </section>
   <footer>
     <p>Segure OK para editar os favoritos</p>
-    <div class="links"><div class="panel link">Todos os apps</div><div class="panel link">Samsung Home</div></div>
+    <div class="links"><div class="panel link">Buscar</div><div class="panel link">Todos os apps</div><div class="panel link">Samsung Home</div></div>
   </footer>
 </main>
 </html>

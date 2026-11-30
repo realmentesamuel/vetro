@@ -29,7 +29,7 @@ namespace Launcher.Ui
 
         private sealed class Slot
         {
-            public IntPtr Rim, Plate, Image, Label, Detail;
+            public IntPtr Rim, Plate, Image, Glyph, Label, Detail;
             public Box Area, ImageBox;
             public string Loaded, LastLabel, LastDetail;
             public AppEntry Entry;
@@ -69,7 +69,18 @@ namespace Launcher.Ui
             _section = Text(34, 0xF2F6FD, true);
             _shelf = Text(30, 0xF2F6FD, true);
             _hint = Text(22, 0x9BAFC6);
-            for (int i = 0; i < _shortcuts.Length; i++) _shortcuts[i] = Build(Shortcut(i), 24, default);
+            for (int i = 0; i < _shortcuts.Length; i++)
+            {
+                var box = Shortcut(i);
+                var slot = Build(box, 24, default);
+                slot.Glyph = Image();
+                if (!LoadGlyph(slot.Glyph, ShortcutIcons[i], B(box.X + 15, box.Y + 18, 30, 30)))
+                {
+                    Efl.evas_object_del(slot.Glyph);
+                    slot.Glyph = IntPtr.Zero;
+                }
+                _shortcuts[i] = slot;
+            }
             for (int i = 0; i < _shelfLinks.Length; i++) _shelfLinks[i] = Build(ShelfLink(i), 22, default);
             for (int i = 0; i < _cards.Length; i++)
             {
@@ -94,7 +105,7 @@ namespace Launcher.Ui
 
         public void SetFavorites(AppEntry[] favorites)
         {
-            State.Favorites = Array.FindAll(favorites, a => !a.IsSystem);
+            State.Favorites = HomeFavorites(favorites, State.Apps);
             State.Reset();
             Render();   // Warm the first six icons before Home maps the window.
         }
@@ -187,7 +198,8 @@ namespace Launcher.Ui
             {
                 int index = i + State.First;
                 var app = index < apps.Length ? apps[index] : null;
-                Set(_tiles[i], app?.Label ?? "", null, State.IsFocused(2, index), app != null);
+                string name = app != null && !State.Searching && IsTizenTube(app) ? "YouTube" : app?.Label ?? "";
+                Set(_tiles[i], name, null, State.IsFocused(2, index), app != null);
                 SetIcon(_tiles[i], app);
             }
         }
@@ -227,12 +239,14 @@ namespace Launcher.Ui
             var box = slot.Area;
             Tone(slot.Rim, focus ? 0x42CCF9 : 0x182638, 255);
             Tone(slot.Plate, focus ? 0x16304A : 0x121D2C, 255);
-            Box text = slot.Image == IntPtr.Zero ? B(box.X + 15, box.Y, box.W - 28, box.H)
+            int inset = slot.Glyph == IntPtr.Zero ? 15 : 56;
+            Box text = slot.Image == IntPtr.Zero ? B(box.X + inset, box.Y, box.W - inset - 12, box.H)
                 : box.H > 200 ? B(box.X + 20, box.Y + 333, box.W - 40, 43)
                 : B(box.X + 108, box.Y, box.W - 124, box.H);
             Label(slot.Label, label, text);
             VisibleObject(slot.Rim, visible); VisibleObject(slot.Plate, visible);
             VisibleObject(slot.Label, visible);
+            if (slot.Glyph != IntPtr.Zero) VisibleObject(slot.Glyph, visible);
             if (slot.Detail != IntPtr.Zero)
             {
                 Label(slot.Detail, detail ?? "", B(box.X + 20, box.Y + 376, box.W - 40, 30));
@@ -248,7 +262,11 @@ namespace Launcher.Ui
             slot.HasImage = false;
             if (app != null)
             {
-                if (app.IconPath != null)
+                var box = slot.ImageBox;
+                Place(slot.Image, box);
+                if (IsTizenTube(app))
+                    slot.HasImage = LoadGlyph(slot.Image, "youtube", B(box.X + 9, box.Y + 9, box.W - 18, box.H - 18));
+                if (!slot.HasImage && app.IconPath != null)
                     slot.HasImage = Dock.PutRegistryIcon(slot.Image, app.IconPath, 96, false, out _, out _) != null;
                 if (!slot.HasImage)
                 {
@@ -257,6 +275,18 @@ namespace Launcher.Ui
                 }
             }
             VisibleObject(slot.Image, slot.HasImage);
+        }
+
+        private bool LoadGlyph(IntPtr image, string name, Box box)
+        {
+            Efl.evas_object_image_file_set(image, Path.Combine(_res, "free-my-tv", name + ".png"), null);
+            if (Efl.evas_object_image_load_error_get(image) != Efl.EvasLoadErrorNone) return false;
+            Efl.evas_object_image_size_get(image, out int width, out int height);
+            if (width < 1 || height < 1) return false;
+            double scale = Math.Min(box.W / (double)width, box.H / (double)height);
+            int w = (int)Math.Round(width * scale), h = (int)Math.Round(height * scale);
+            Place(image, B(box.X + (box.W - w) / 2, box.Y + (box.H - h) / 2, w, h));
+            return true;
         }
 
         private void SetArtwork(Slot slot, string file)

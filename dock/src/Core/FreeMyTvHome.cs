@@ -1,22 +1,24 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 
 namespace Launcher.Core
 {
-    internal enum HomeAction { None, Apps, Inputs, Settings, Samsung, Launch }
+    internal enum HomeAction { None, Apps, LiveTv, Inputs, Settings, Samsung, Launch }
 
     internal sealed class FreeMyTvHome
     {
         public const int Columns = 6;
         public const string Keyboard = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
-        public static readonly string[] Shortcuts = { "Buscar", "Entradas", "Controles" };
-        public static readonly string[] ShelfLinks = { "Todos os apps", "Samsung Home" };
+        public static readonly string[] Shortcuts = { "TV ao vivo", "Entradas", "Controles" };
+        public static readonly string[] ShortcutIcons = { "live_tv", "hdmi", "settings" };
+        public static readonly string[] ShelfLinks = { "Buscar", "Todos os apps", "Samsung Home" };
         private static readonly string[] Accents = { "ÀÁÂÃÄÅàáâãäå", "Çç", "ÈÉÊËèéêë", "ÌÍÎÏìíîï", "Ññ", "ÒÓÔÕÖØòóôõöø", "ÙÚÛÜùúûü", "ÝŸýÿ" };
         private const string BaseLetters = "ACEINOUY";
-        public static Box Shortcut(int i) => B(1284 + i * 192, 79, 180, 66);
-        public static Box ShelfLink(int i) => B(1420 + i * 218, 988, 210, 46);
+        public static Box Shortcut(int i) => B(1236 + i * 208, 79, 196, 66);
+        public static Box ShelfLink(int i) => B(1202 + i * 218, 988, 210, 46);
         public static Box Card(int i) => B(72 + i * 600, 312, 576, 420);
         public static Box Tile(int i) => B(72 + i * 300, 826, 276, 136);
         public static Box B(int x, int y, int w, int h) => new Box { X = x, Y = y, W = w, H = h };
@@ -47,6 +49,37 @@ namespace Launcher.Core
         }
         public AppEntry[] RowApps => Searching ? Results : Favorites;
         public bool IsFocused(int row, int column) => Row == row && Column == column;
+
+        public static bool IsTizenTube(AppEntry app) => app.AppId != null &&
+            (app.AppId.IndexOf("TizenTube", StringComparison.OrdinalIgnoreCase) >= 0 ||
+             app.Label.IndexOf("TizenTube", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        private static bool IsYouTube(AppEntry app) =>
+            app.Label.Trim().Equals("YouTube", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(app.AppId, "9Ur5IzDKqV.TizenYouTube", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(app.AppId, "com.samsung.tv.cobalt-yt", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(app.AppId, "111299001912.YouTube", StringComparison.OrdinalIgnoreCase);
+
+        public static AppEntry[] HomeFavorites(AppEntry[] row, AppEntry[] apps)
+        {
+            var favorites = Array.FindAll(row, app => !app.IsSystem);
+            var tube = Array.Find(favorites, IsTizenTube) ?? Array.Find(apps, IsTizenTube);
+            if (tube == null) return favorites;
+
+            var result = new List<AppEntry>(favorites.Length + 1);
+            bool placed = false;
+            foreach (var app in favorites)
+            {
+                if (IsYouTube(app) || IsTizenTube(app))
+                {
+                    if (!placed) { result.Add(tube); placed = true; }
+                }
+                else result.Add(app);
+            }
+            if (!placed) result.Insert(Math.Min(result.Count, 2), tube);
+            else if (result.IndexOf(tube) >= Columns) { result.Remove(tube); result.Insert(2, tube); }
+            return result.ToArray();
+        }
 
         public static string Greeting(DateTime localTime)
         {
@@ -82,7 +115,7 @@ namespace Launcher.Core
             switch (key)
             {
                 case "Escape": case "XF86Back":
-                    if (Searching) { Reset(); Row = 0; }
+                    if (Searching) { Reset(); Row = 3; }
                     return HomeAction.None;
                 case "Left": if (!Searching || Row != 1 || Column % 10 > 0) Column--; break;
                 case "Right": if (!Searching || Row != 1 || Column % 10 < 9) Column++; break;
@@ -110,7 +143,7 @@ namespace Launcher.Core
                     {
                         switch (Column)
                         {
-                            case 0: Searching = true; Row = 1; First = Column = 0; break;
+                            case 0: return HomeAction.LiveTv;
                             case 1: return HomeAction.Inputs;
                             case 2: return HomeAction.Settings;
                         }
@@ -125,7 +158,14 @@ namespace Launcher.Core
                     }
                     else if (Row == 1 && Column < Picks.Length) selected = Picks[Column].App;
                     else if (Row == 2 && Column < RowApps.Length) selected = RowApps[Column];
-                    else if (Row == 3) return Column == 0 ? HomeAction.Apps : HomeAction.Samsung;
+                    else if (Row == 3)
+                    {
+                        if (Column == 1) return HomeAction.Apps;
+                        if (Column == 2) return HomeAction.Samsung;
+                        Searching = true;
+                        Row = 1;
+                        First = Column = 0;
+                    }
                     if (selected != null) return HomeAction.Launch;
                     break;
             }
