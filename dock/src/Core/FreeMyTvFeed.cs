@@ -40,16 +40,17 @@ namespace Launcher.Core
 
     internal sealed class FreeMyTvPick
     {
-        public readonly string Title, Provider, Artwork;
+        public readonly string Title, Provider, Year, Artwork;
         public readonly AppEntry App;
-        public FreeMyTvPick(string title, string provider, string artwork, AppEntry app)
+        public FreeMyTvPick(string title, string provider, string year, string artwork, AppEntry app)
         {
-            Title = title; Provider = provider; Artwork = artwork; App = app;
+            Title = title; Provider = provider; Year = year; Artwork = artwork; App = app;
         }
     }
 
     internal sealed class FreeMyTvFeed
     {
+        internal const string MovieDiscovery = "https://api.themoviedb.org/3/discover/movie";
         private static readonly HttpClient Http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(7), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
         private static readonly (int Id, string Name, string Match)[] Providers =
@@ -101,27 +102,31 @@ namespace Launcher.Core
                     .Where(p => p.App != null).ToArray();
                 if (available.Length == 0) return Array.Empty<FreeMyTvPick>();
 
-                // One request per shelf slot, with distinct services where possible and title deduplication.
+                // Query each represented service once and reuse its results for any other slot from that service.
                 var output = new List<FreeMyTvPick>(3);
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                for (int i = 0; i < 3; i++)
+                string apiKey = _settings.Key.Length <= 32 ? "&api_key=" + Uri.EscapeDataString(_settings.Key) : "";
+                int services = Math.Min(3, available.Length);
+                for (int i = 0; i < services; i++)
                 {
-                    var service = available[i % available.Length];
-                    string kind = i % 2 == 0 ? "movie" : "tv";
+                    var service = available[i];
+                    int target = i == services - 1 ? 3 : output.Count + 1;
                     string query = "?language=pt-BR&sort_by=popularity.desc&include_adult=false&with_watch_monetization_types=flatrate"
                         + "&watch_region=" + _settings.Region + "&with_watch_providers=" + service.Id;
-                    string apiKey = _settings.Key.Length <= 32 ? "&api_key=" + Uri.EscapeDataString(_settings.Key) : "";
-                    using var list = await Json("https://api.themoviedb.org/3/discover/" + kind + query + apiKey,
+                    using var list = await Json(MovieDiscovery + query + apiKey,
                         apiKey.Length == 0 ? _settings.Key : null);
                     foreach (var item in list.RootElement.GetProperty("results").EnumerateArray())
                     {
-                        string title = item.GetProperty(kind == "tv" ? "name" : "title").GetString();
+                        string title = item.GetProperty("title").GetString();
                         string image = item.GetProperty("backdrop_path").GetString();
                         if (string.IsNullOrWhiteSpace(title) || image == null || !Regex.IsMatch(image, "^/[A-Za-z0-9]+\\.jpg$", RegexOptions.IgnoreCase)
                             || !seen.Add(title)) continue;
                         string artwork = await Artwork(image);
-                        output.Add(new FreeMyTvPick(title, service.Name, artwork, service.App));
-                        break;
+                        string date = item.TryGetProperty("release_date", out var release) ? release.GetString() : null;
+                        string year = DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+                            ? at.ToString("yyyy", CultureInfo.InvariantCulture) : "";
+                        output.Add(new FreeMyTvPick(title, service.Name, year, artwork, service.App));
+                        if (output.Count == target) break;
                     }
                 }
                 return output.ToArray();

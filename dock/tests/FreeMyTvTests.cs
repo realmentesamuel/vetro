@@ -18,17 +18,20 @@ namespace Launcher.Tests
                 T.Eq(entry, model.Favorites[7], "visible app is the launched entry");
                 model.Key("Up", out _);
                 T.Eq(model.Row, 0, "skip an empty recommendations row");
-                model.Column = 2;
-                T.Eq(model.Key("Return", out _), HomeAction.Inputs, "reuse Vetro sources");
                 model.Column = 1;
+                T.Eq(model.Key("Return", out _), HomeAction.Inputs, "reuse Vetro sources");
+                model.Key("Down", out _);
+                model.Key("Down", out _);
+                model.Key("Left", out _);
                 T.Eq(model.Key("Return", out _), HomeAction.Apps, "reuse Vetro catalog and favorites editor");
+                model.Key("Right", out _);
+                T.Eq(model.Key("Return", out _), HomeAction.Samsung, "keep the original Home accessible");
             });
 
             T.Run("Free My TV: remote search, accents and returning from the keyboard", () =>
             {
                 var model = new FreeMyTvHome { Apps = new[] { App("Áudio"), App("Vídeo") } };
                 model.Reset();
-                for (int i = 0; i < 3; i++) model.Key("Right", out _);
                 model.Key("Return", out _);
                 T.True(model.Searching, "search page opens");
                 model.Key("Return", out _);
@@ -38,7 +41,17 @@ namespace Launcher.Tests
                 T.Eq(model.Key("Return", out AppEntry entry), HomeAction.Launch, "search result is actionable");
                 T.Eq(entry.Label, "Áudio", "same entry as catalog");
                 model.Key("XF86Back", out _);
-                T.True(!model.Searching && model.IsFocused(0, 3), "Back returns to the Search button");
+                T.True(!model.Searching && model.IsFocused(0, 0), "Back returns to the Search button");
+            });
+
+            T.Run("Free My TV: local greeting changes at 05:00, noon and 18:00", () =>
+            {
+                var midnight = new System.DateTime(2026, 11, 30);
+                T.Eq(FreeMyTvHome.Greeting(midnight.AddHours(4).AddMinutes(59)), "Boa noite", "before 05:00");
+                T.Eq(FreeMyTvHome.Greeting(midnight.AddHours(5)), "Bom dia", "at 05:00");
+                T.Eq(FreeMyTvHome.Greeting(midnight.AddHours(12)), "Boa tarde", "at noon");
+                T.Eq(FreeMyTvHome.Greeting(midnight.AddHours(18)), "Boa noite", "at 18:00");
+                T.True(FreeMyTvFeed.MovieDiscovery.EndsWith("/discover/movie"), "recommendations use the film endpoint");
             });
 
             T.Run("Free My TV: only the four corners of rectangular artwork are masked", () =>

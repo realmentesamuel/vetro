@@ -17,14 +17,15 @@ namespace Launcher.Ui
         private readonly FreeMyTvFeed _feed;
         private readonly FreeMyTvSettings _settings;
         private readonly IntPtr _title, _weather, _clock, _section, _shelf, _hint;
-        private readonly Slot[] _tabs = new Slot[Tabs.Length], _cards = new Slot[3], _tiles = new Slot[Columns], _keys = new Slot[40];
+        private readonly Slot[] _shortcuts = new Slot[Shortcuts.Length], _shelfLinks = new Slot[ShelfLinks.Length];
+        private readonly Slot[] _cards = new Slot[3], _tiles = new Slot[Columns], _keys = new Slot[40];
         private IntPtr _timer;
         private readonly Efl.TaskCb _refresh;
         private Task<string> _weatherTask;
         private Task<FreeMyTvPick[]> _picksTask;
         private AppEntry[] _requestedApps;
         private DateTime _nextWeather, _nextPicks;
-        private string _lastClock;
+        private string _lastClock, _greeting;
 
         private sealed class Slot
         {
@@ -58,24 +59,29 @@ namespace Launcher.Ui
             Place(backdrop, B(0, 0, 1920, 1080));
             Efl.evas_object_show(backdrop);
 
-            _title = Text(60, 0xF3F8FF, true);
-            _weather = Text(26, 0xC4D8EF);
-            _clock = Text(42, 0xF3F8FF, true);
-            _section = Text(34, 0xF3F8FF, true);
-            _shelf = Text(34, 0xF3F8FF, true);
-            _hint = Text(22, 0xB8CAE2);
-            for (int i = 0; i < _tabs.Length; i++) _tabs[i] = Build(TabBoxes[i], 29, 24, default);
+            Panel(B(72, 215, 1776, 1), 0x26354A);
+            Panel(B(72, 287, 64, 3), 0x38C4F4);
+            Panel(B(56, 760, 1808, 215), 0x0A131F);
+            Panel(B(56, 760, 1808, 1), 0x26354A);
+            _title = Text(66, 0xF2F6FD, true);
+            _weather = Text(26, 0xA9BCD1);
+            _clock = Text(32, 0xECF5FF, true);
+            _section = Text(34, 0xF2F6FD, true);
+            _shelf = Text(30, 0xF2F6FD, true);
+            _hint = Text(22, 0x9BAFC6);
+            for (int i = 0; i < _shortcuts.Length; i++) _shortcuts[i] = Build(Shortcut(i), 24, default);
+            for (int i = 0; i < _shelfLinks.Length; i++) _shelfLinks[i] = Build(ShelfLink(i), 22, default);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var box = Card(i);
-                _cards[i] = Build(box, 28, 29, B(box.X + 6, box.Y + 6, box.W - 12, 252));
+                _cards[i] = Build(box, 30, B(box.X + 4, box.Y + 4, box.W - 8, 320));
             }
             for (int i = 0; i < _tiles.Length; i++)
             {
                 var box = Tile(i);
-                _tiles[i] = Build(box, 24, 24, B(box.X + 18, box.Y + 32, 86, 86));
+                _tiles[i] = Build(box, 24, B(box.X + 16, box.Y + 30, 76, 76));
             }
-            for (int i = 0; i < _keys.Length; i++) _keys[i] = Build(B(72 + i % 10 * 146, 346 + i / 10 * 83, 132, 70), 19, 25, default);
+            for (int i = 0; i < _keys.Length; i++) _keys[i] = Build(B(72 + i % 10 * 146, 322 + i / 10 * 92, 132, 70), 25, default);
         }
 
         public void SetCatalog(AppEntry[] favorites, AppEntry[] apps)
@@ -155,23 +161,26 @@ namespace Launcher.Ui
 
         public void Render()
         {
-            Label(_title, State.Searching ? "Buscar apps" : "Free My TV", B(72, 72, 900, 80));
-            Label(_weather, State.Weather, B(1078, 84, 530, 56), true);
             Clock();
-            Label(_section, State.Searching ? (State.Query.Length == 0 ? "Digite o nome de um app" : State.Query) : "Para assistir", B(72, 271, 1700, 57));
+            Label(_title, State.Searching ? "Buscar apps" : _greeting, B(72, 57, 1120, 84));
+            Label(_weather, State.Weather, B(199, 150, 1000, 45));
+            Label(_section, State.Searching ? (State.Query.Length == 0 ? "Digite o nome de um app" : State.Query) : "Filmes para assistir", B(72, 232, 1700, 54));
             var apps = State.RowApps;
-            Label(_shelf, State.Searching ? (apps.Length == 0 ? "Nenhum app encontrado" : "Resultados") : "Favoritos", B(72, 737, 1700, 60));
-            Label(_hint, State.Searching ? "Voltar   ·   Início" : "Segure OK para editar os favoritos", B(72, 985, 1760, 48));
+            Label(_shelf, State.Searching ? (apps.Length == 0 ? "Nenhum app encontrado" : "Resultados") : "Favoritos", B(72, 773, 1700, 46));
+            Label(_hint, State.Searching ? "Voltar   ·   Início" : "Segure OK para editar os favoritos", B(72, 988, 1300, 46));
 
-            for (int i = 0; i < _tabs.Length; i++)
-                Set(_tabs[i], Tabs[i], null, !State.Searching && State.IsFocused(0, i), !State.Searching);
+            for (int i = 0; i < _shortcuts.Length; i++)
+                Set(_shortcuts[i], Shortcuts[i], null, State.IsFocused(0, i), !State.Searching);
+            for (int i = 0; i < _shelfLinks.Length; i++)
+                Set(_shelfLinks[i], ShelfLinks[i], null, State.IsFocused(3, i), !State.Searching);
             for (int i = 0; i < _keys.Length; i++)
                 Set(_keys[i], KeyLabel(i), null, State.Searching && State.IsFocused(1, i), State.Searching);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var pick = i < State.Picks.Length ? State.Picks[i] : null;
                 string placeholder = i > 0 ? "" : _settings.Key.Length == 0 ? "Configure a chave TMDB" : "Aguardando recomendações";
-                Set(_cards[i], pick?.Title ?? placeholder, pick?.Provider, State.IsFocused(1, i), !State.Searching);
+                string detail = pick == null ? null : pick.Year.Length == 0 ? pick.Provider : pick.Year + "   ·   " + pick.Provider;
+                Set(_cards[i], pick?.Title ?? placeholder, detail, State.IsFocused(1, i), !State.Searching);
                 SetArtwork(_cards[i], pick?.Artwork);
             }
             for (int i = 0; i < _tiles.Length; i++)
@@ -185,22 +194,25 @@ namespace Launcher.Ui
 
         private void Clock()
         {
-            string time = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            DateTime now = DateTime.Now;
+            string time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
             if (_lastClock == time) return;
             _lastClock = time;
-            Label(_clock, time, B(1630, 70, 218, 75), true);
+            Label(_clock, time, B(72, 147, 120, 50));
+            string greeting = Greeting(now);
+            if (_greeting == greeting) return;
+            _greeting = greeting;
+            if (!State.Searching) Label(_title, _greeting, B(72, 57, 1120, 84));
         }
 
-        private Slot Build(Box area, int radius, int font, Box imageBox)
+        private Slot Build(Box area, int font, Box imageBox)
         {
             var slot = new Slot { Area = area, ImageBox = imageBox };
-            slot.Rim = Slice("pill_rim", Design.RimSlice, radius + 2);
-            slot.Plate = Slice("pill_bg", Design.SheetSlice, radius);
-            Place(slot.Rim, area);
-            Place(slot.Plate, B(area.X + 2, area.Y + 2, area.W - 4, area.H - 4));
+            slot.Rim = Panel(area, 0x152237);
+            slot.Plate = Panel(B(area.X + 4, area.Y + 4, area.W - 8, area.H - 8), 0x121D2C);
             if (imageBox.W != 0) { slot.Image = Image(); Place(slot.Image, imageBox); }
-            slot.Label = Text(font, 0xF3F8FF, true);
-            slot.Detail = Text(22, 0xBED4ED);
+            slot.Label = Text(font, 0xF2F6FD, true);
+            if (area.H > 200) slot.Detail = Text(22, 0xAAC0D4);
             return slot;
         }
 
@@ -213,15 +225,19 @@ namespace Launcher.Ui
             slot.Focus = focus;
             slot.Visible = visible;
             var box = slot.Area;
-            Tone(slot.Rim, focus ? 0xD2EEFF : 0x8DACC6, focus ? 255 : 148);
-            Tone(slot.Plate, focus ? 0xA2D6FF : 0xACC5F2, 255);
+            Tone(slot.Rim, focus ? 0x42CCF9 : 0x182638, 255);
+            Tone(slot.Plate, focus ? 0x16304A : 0x121D2C, 255);
             Box text = slot.Image == IntPtr.Zero ? B(box.X + 15, box.Y, box.W - 28, box.H)
-                : box.H > 200 ? B(box.X + 20, box.Y + 266, box.W - 40, 41)
-                : B(box.X + 115, box.Y, box.W - 126, box.H);
+                : box.H > 200 ? B(box.X + 20, box.Y + 333, box.W - 40, 43)
+                : B(box.X + 108, box.Y, box.W - 124, box.H);
             Label(slot.Label, label, text);
-            Label(slot.Detail, detail ?? "", B(box.X + 20, box.Y + box.H - 52, box.W - 40, 40));
             VisibleObject(slot.Rim, visible); VisibleObject(slot.Plate, visible);
-            VisibleObject(slot.Label, visible); VisibleObject(slot.Detail, visible && detail != null);
+            VisibleObject(slot.Label, visible);
+            if (slot.Detail != IntPtr.Zero)
+            {
+                Label(slot.Detail, detail ?? "", B(box.X + 20, box.Y + 376, box.W - 40, 30));
+                VisibleObject(slot.Detail, visible && detail != null);
+            }
             if (slot.Image != IntPtr.Zero) VisibleObject(slot.Image, visible && slot.HasImage);
         }
 
@@ -247,11 +263,11 @@ namespace Launcher.Ui
         {
             if (slot.Loaded == file) return;
             slot.Loaded = file;
-            slot.HasImage = file != null && RoundArtwork(slot.Image, file, 564, 252, 20);
+            slot.HasImage = file != null && FitArtwork(slot.Image, file, slot.ImageBox.W, slot.ImageBox.H);
             VisibleObject(slot.Image, slot.HasImage && !State.Searching);
         }
 
-        private static bool RoundArtwork(IntPtr img, string file, int width, int height, int radius)
+        private static bool FitArtwork(IntPtr img, string file, int width, int height)
         {
             Efl.evas_object_image_file_set(img, file, null);
             if (Efl.evas_object_image_load_error_get(img) != Efl.EvasLoadErrorNone) return false;
@@ -262,7 +278,6 @@ namespace Launcher.Ui
             var pixels = Dock.ReadPixels(data, Efl.evas_object_image_stride_get(img), w, h);
             int cw = Math.Min(w, h * width / height), ch = Math.Min(h, w * height / width);
             var cropped = IconPrep.Scale(IconPrep.Crop(pixels, w, (w - cw) / 2, (h - ch) / 2, cw, ch), cw, ch, width, height);
-            IconPrep.RoundCorners(cropped, width, height, radius);
             Efl.evas_object_image_alpha_set(img, true);
             Efl.evas_object_image_size_set(img, width, height);
             var target = Efl.evas_object_image_data_get(img, true);
@@ -282,13 +297,14 @@ namespace Launcher.Ui
             return image;
         }
 
-        private IntPtr Slice(string name, int border, int radius)
+        private IntPtr Panel(Box box, int color)
         {
-            var image = Image();
-            Efl.evas_object_image_file_set(image, Path.Combine(_res, name + ".png"), null);
-            Efl.evas_object_image_border_set(image, border, border, border, border);
-            Efl.evas_object_image_border_scale_set(image, Scale(radius) / (double)border);
-            return image;
+            var panel = Efl.evas_object_rectangle_add(_canvas);
+            Efl.evas_object_clip_set(panel, _clip);
+            Tone(panel, color, 255);
+            Place(panel, box);
+            Efl.evas_object_show(panel);
+            return panel;
         }
 
         private IntPtr Text(int size, int color, bool bold = false)
@@ -302,14 +318,12 @@ namespace Launcher.Ui
             return text;
         }
 
-        private void Label(IntPtr text, string value, Box box, bool right = false)
+        private void Label(IntPtr text, string value, Box box)
         {
             Efl.evas_object_text_text_set(text, value);
             int h = Efl.evas_object_text_vert_advance_get(text);
             int width = Scale(box.W);
-            int x = _left + Scale(box.X);
-            if (right) x += Math.Max(0, width - Efl.evas_object_text_horiz_advance_get(text));
-            Efl.evas_object_move(text, x, _top + Scale(box.Y) + (Scale(box.H) - h) / 2);
+            Efl.evas_object_move(text, _left + Scale(box.X), _top + Scale(box.Y) + (Scale(box.H) - h) / 2);
             Efl.evas_object_resize(text, width, h);
         }
 

@@ -11,12 +11,14 @@ namespace Launcher.Core
     {
         public const int Columns = 6;
         public const string Keyboard = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
-        public static readonly string[] Tabs = { "Início", "Todos os apps", "Entradas", "Buscar", "Controles", "Samsung Home" };
+        public static readonly string[] Shortcuts = { "Buscar", "Entradas", "Controles" };
+        public static readonly string[] ShelfLinks = { "Todos os apps", "Samsung Home" };
         private static readonly string[] Accents = { "ÀÁÂÃÄÅàáâãäå", "Çç", "ÈÉÊËèéêë", "ÌÍÎÏìíîï", "Ññ", "ÒÓÔÕÖØòóôõöø", "ÙÚÛÜùúûü", "ÝŸýÿ" };
         private const string BaseLetters = "ACEINOUY";
-        public static readonly Box[] TabBoxes = { B(72, 194, 130, 58), B(214, 194, 212, 58), B(438, 194, 155, 58), B(605, 194, 145, 58), B(762, 194, 177, 58), B(951, 194, 212, 58) };
-        public static Box Card(int i) => B(72 + i * 600, 336, 576, 360);
-        public static Box Tile(int i) => B(72 + i * 300, 807, 276, 150);
+        public static Box Shortcut(int i) => B(1284 + i * 192, 79, 180, 66);
+        public static Box ShelfLink(int i) => B(1420 + i * 218, 988, 210, 46);
+        public static Box Card(int i) => B(72 + i * 600, 312, 576, 420);
+        public static Box Tile(int i) => B(72 + i * 300, 826, 276, 136);
         public static Box B(int x, int y, int w, int h) => new Box { X = x, Y = y, W = w, H = h };
 
         public AppEntry[] Favorites = Array.Empty<AppEntry>(), Apps = Array.Empty<AppEntry>();
@@ -46,6 +48,13 @@ namespace Launcher.Core
         public AppEntry[] RowApps => Searching ? Results : Favorites;
         public bool IsFocused(int row, int column) => Row == row && Column == column;
 
+        public static string Greeting(DateTime localTime)
+        {
+            int hour = localTime.Hour;
+            if (hour < 5 || hour >= 18) return "Boa noite";
+            return hour < 12 ? "Bom dia" : "Boa tarde";
+        }
+
         public void Reset()
         {
             Searching = false;
@@ -54,8 +63,17 @@ namespace Launcher.Core
             Column = First = 0;
         }
 
-        private int Count(int row) => Searching ? row == 1 ? 40 : Results.Length
-            : row == 0 ? Tabs.Length : row == 1 ? Picks.Length : Favorites.Length;
+        private int Count(int row)
+        {
+            if (Searching) return row == 1 ? 40 : Results.Length;
+            switch (row)
+            {
+                case 0: return Shortcuts.Length;
+                case 1: return Picks.Length;
+                case 2: return Favorites.Length;
+                default: return ShelfLinks.Length;
+            }
+        }
 
         public HomeAction Key(string key, out AppEntry selected)
         {
@@ -64,18 +82,26 @@ namespace Launcher.Core
             switch (key)
             {
                 case "Escape": case "XF86Back":
-                    if (Searching) { Reset(); Row = 0; Column = 3; }
+                    if (Searching) { Reset(); Row = 0; }
                     return HomeAction.None;
                 case "Left": if (!Searching || Row != 1 || Column % 10 > 0) Column--; break;
                 case "Right": if (!Searching || Row != 1 || Column % 10 < 9) Column++; break;
                 case "Up":
                     if (Searching && Row == 1) { Column -= 10; break; }
-                    if (Row > 0) { Row--; if (!Searching && Row == 1 && Picks.Length == 0) Row--; }
+                    if (!Searching)
+                    {
+                        while (Row > 0) { Row--; if (Count(Row) > 0) break; }
+                    }
+                    else if (Row > 1) Row--;
                     if (Searching && oldRow == 2) Column = 30 + Math.Min(Column, 9);
                     break;
                 case "Down":
                     if (Searching && Row == 1 && Column < 30) { Column += 10; break; }
-                    if (Row < 2) { Row++; if (!Searching && Row == 1 && Picks.Length == 0) Row++; }
+                    if (!Searching)
+                    {
+                        while (Row < 3) { Row++; if (Count(Row) > 0) break; }
+                    }
+                    else if (Row < 2) Row++;
                     if (Count(Row) == 0) Row = oldRow;
                     if (Searching && Row == 2) Column %= 10;
                     break;
@@ -84,12 +110,9 @@ namespace Launcher.Core
                     {
                         switch (Column)
                         {
-                            case 0: if (Favorites.Length > 0) { Row = 2; First = Column = 0; } break;
-                            case 1: return HomeAction.Apps;
-                            case 2: return HomeAction.Inputs;
-                            case 3: Searching = true; Row = 1; First = Column = 0; break;
-                            case 4: return HomeAction.Settings;
-                            case 5: return HomeAction.Samsung;
+                            case 0: Searching = true; Row = 1; First = Column = 0; break;
+                            case 1: return HomeAction.Inputs;
+                            case 2: return HomeAction.Settings;
                         }
                     }
                     else if (Row == 1 && Searching)
@@ -102,6 +125,7 @@ namespace Launcher.Core
                     }
                     else if (Row == 1 && Column < Picks.Length) selected = Picks[Column].App;
                     else if (Row == 2 && Column < RowApps.Length) selected = RowApps[Column];
+                    else if (Row == 3) return Column == 0 ? HomeAction.Apps : HomeAction.Samsung;
                     if (selected != null) return HomeAction.Launch;
                     break;
             }

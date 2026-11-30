@@ -11,11 +11,11 @@ Alvo inicial Samsung UN43AU7700GXZD, Tizen 6.0, 1,5 GB. A prévia foi renderizad
 
 ## Implementação
 
-Em modo **Launcher Vetro**, o Home apresenta `FreeMyTvView` no canvas EFL existente. A tela é construída uma vez por processo e os primeiros favoritos são preparados durante a inicialização. A primeira tela tem relógio, navegação e favoritos mesmo sem rede. As páginas nativas de apps, entradas e controles continuam disponíveis. Segure OK em um favorito para usar o editor de ordem do Vetro. Segure OK em **Todos os apps** ou **Entradas** para incluir ou remover itens da faixa. **Buscar** usa o controle remoto e ignora acentos nos nomes. **Samsung Home** abre a interface original uma vez.
+Em modo **Launcher Vetro**, o Home apresenta `FreeMyTvView` no canvas EFL existente. A tela é construída uma vez por processo e os primeiros favoritos são preparados durante a inicialização. A primeira tela tem relógio, navegação e favoritos mesmo sem rede. A saudação acompanha a hora local da TV e muda às 05:00, 12:00 e 18:00. No topo ficam **Buscar**, **Entradas** e **Controles**. A partir dos favoritos, pressione ↓ para chegar a **Todos os apps** e **Samsung Home**. Segure OK em um favorito para abrir o editor de ordem. Segure OK em um item de **Todos os apps** ou **Entradas** para incluir ou remover da faixa. A busca pelo controle remoto ignora acentos nos nomes.
 
-O clima atual vem do Open-Meteo. As recomendações consultam até três páginas do TMDB com filtros regionais para serviços reconhecidos entre os apps instalados. OK abre o app do serviço. O catálogo, favoritos e preferências são do Vetro. Preferências e chaves do WGT antigo ficam no armazenamento daquele app. [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) · [TMDB](https://developer.themoviedb.org/reference/discover-movie)
+O clima atual vem do Open-Meteo. A seção **Filmes para assistir** consulta apenas o catálogo de filmes do TMDB, com filtros regionais para serviços reconhecidos entre os apps instalados. Cada card mostra título, ano quando disponível e serviço. OK abre o app do serviço. O catálogo, favoritos e preferências são do Vetro. Preferências e chaves do WGT antigo ficam no armazenamento daquele app. [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) · [TMDB](https://developer.themoviedb.org/reference/discover-movie)
 
-O visual usa um fundo opaco de 480 × 270, a mesma família de fontes nos componentes, superfícies arredondadas e uma borda de foco clara. As três imagens são baixadas em `w780`, recortadas preservando a proporção e arredondadas com máscara antialias. O fundo suave é independente das imagens. Em 1080p só três imagens de recomendação e até seis ícones aparecem ao mesmo tempo. O cache de JPEG mantém até 12 arquivos. Rede e gravação do cache ficam fora da thread de interface, e as consultas são iniciadas depois do primeiro quadro. O polling da UI para enquanto a tela está fechada, embora requisições em curso possam terminar.
+O visual usa um fundo escuro opaco de 480 × 270, painéis retangulares e uma borda ciano para o foco. As imagens são baixadas em `w780` e recortadas para aproximadamente 16:9 preservando a proporção. Em 1080p aparecem até três imagens de recomendação e seis ícones ao mesmo tempo. O cache de JPEG mantém até 12 arquivos. A rede e a gravação do cache ficam fora da thread de interface, e as consultas começam depois do primeiro quadro. O polling da UI para enquanto a tela está fechada, embora requisições em curso possam terminar. Referências visuais do redesenho. [Settle](https://github.com/SherrySingh03/settle) · [Skin do ViktorKav](https://viktorkav.com.br/tutoriais/free-my-tv.html#skins)
 
 ## Configuração local
 
@@ -53,7 +53,7 @@ Faça o mesmo teste no Vetro original e na integração, com o mesmo app em prim
 
 ## Verificações no desktop
 
-O launcher compilou em `netcoreapp3.1`. Os testes adicionados exercitam navegação sem rede, paginação, lançamento, busca sem acentos e a máscara das imagens. Quatro testes preexistentes da suíte nativa falharam no Windows ao tentar executar `/bin/sh`. A suíte do painel parou em um teste do atualizador que exige caminhos Unix. A câmera, o EFL da TV, a rede da TV para os provedores e o uso de memória ainda precisam de verificação na AU7700.
+O launcher compilou em `netcoreapp3.1`. Os testes adicionados exercitam navegação sem rede, paginação, lançamento, busca sem acentos, os horários da saudação e a seleção do catálogo de filmes. Quatro testes preexistentes da suíte nativa falharam no Windows ao tentar executar `/bin/sh`. A suíte do painel parou em um teste do atualizador que exige caminhos Unix. A câmera, o EFL da TV, a rede da TV para os provedores e o uso de memória ainda precisam de verificação na AU7700.
 
 ## Créditos da prévia
 
