@@ -597,14 +597,16 @@ namespace Launcher.Ui
             return px;
         }
 
-        internal static void WritePixels(IntPtr data, int stride, uint[] px, int side)
+        internal static void WritePixels(IntPtr data, int stride, uint[] px, int side) => WritePixels(data, stride, px, side, side);
+
+        internal static void WritePixels(IntPtr data, int stride, uint[] px, int width, int height)
         {
-            var row = new int[side];
-            if (stride < side * 4) stride = side * 4;
-            for (int y = 0; y < side; y++)
+            var row = new int[width];
+            if (stride < width * 4) stride = width * 4;
+            for (int y = 0; y < height; y++)
             {
-                Buffer.BlockCopy(px, y * side * 4, row, 0, side * 4);
-                System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(data, y * stride), side);
+                Buffer.BlockCopy(px, y * width * 4, row, 0, width * 4);
+                System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(data, y * stride), width);
             }
         }
 

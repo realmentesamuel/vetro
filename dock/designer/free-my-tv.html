@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Free My TV no Vetro · prévia 1920 × 1080</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0c1529; color: #f3f8ff; }
+  main { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: #0c1529 url('../res/free-my-tv-bg.png') center / cover;
+    font-family: 'SamsungOneUI', 'Segoe UI', sans-serif; }
+  h1, h2, p { margin: 0; }
+  h1 { position: absolute; left: 72px; top: 76px; font-size: 60px; font-weight: 650; letter-spacing: -2px; }
+  h2 { position: absolute; left: 72px; font-size: 34px; font-weight: 600; }
+  .weather, .clock { position: absolute; top: 96px; text-align: right; }
+  .weather { left: 1078px; width: 530px; color: #c4d8ef; font-size: 26px; }
+  .clock { right: 72px; top: 84px; font-size: 42px; font-weight: 600; }
+  nav, .picks, .favorites { position: absolute; left: 72px; display: flex; }
+  nav { top: 194px; gap: 12px; }
+  .glass { border: 1px solid rgba(153,179,221,.49); overflow: hidden;
+    background: linear-gradient(165deg, rgba(157,189,239,.28), rgba(39,58,94,.51) 48%, rgba(25,38,64,.85));
+    box-shadow: inset 0 1px 0 rgba(225,241,255,.20), inset 0 -1px 0 rgba(159,194,239,.09); }
+  .tab { padding: 0 15px; display: flex; align-items: center; height: 58px; border-radius: 29px; font-size: 24px; font-weight: 600; }
+  .picks { top: 336px; gap: 24px; }
+  .pick { width: 576px; height: 360px; border-radius: 28px; padding: 5px; }
+  .pick img { display: block; width: 564px; height: 252px; object-fit: cover; border-radius: 20px; }
+  .pick:nth-child(3) img { object-position: 50% 65%; }
+  .pick h3 { font-size: 29px; font-weight: 600; margin: 15px 14px 4px; }
+  .pick p { font-size: 22px; color: #bed4ed; margin: 0 14px; }
+  .favorites { top: 807px; gap: 24px; }
+  .tile { width: 276px; height: 150px; border-radius: 24px; display: flex;
+    align-items: center; padding: 0 16px; gap: 15px; font-size: 24px; font-weight: 600; }
+  .tile img { width: 86px; height: 86px; object-fit: contain; padding: 8px; border-radius: 17px; background: #101a2d; }
+  .selected { border: 2px solid #d2eeff; background: linear-gradient(150deg, #506f9a, #2d4166 58%, #263551); }
+  footer { position: absolute; left: 72px; top: 996px; font-size: 22px; color: #b8cae2; }
+</style>
+<main>
+  <h1>Free My TV</h1>
+  <p class="weather">São Paulo &nbsp; · &nbsp; 23 °C &nbsp; · &nbsp; Nuvens</p><p class="clock">19:42</p>
+  <nav aria-label="Navegação">
+    <div class="glass tab" style="width:130px">Início</div>
+    <div class="glass tab" style="width:212px">Todos os apps</div>
+    <div class="glass tab" style="width:155px">Entradas</div>
+    <div class="glass tab" style="width:145px">Buscar</div>
+    <div class="glass tab" style="width:177px">Controles</div>
+    <div class="glass tab" style="width:212px">Samsung Home</div>
+  </nav>
+  <h2 style="top:278px">Para assistir</h2>
+  <section class="picks" aria-label="Recomendações de exemplo">
+    <article class="glass pick"><img src="free-my-tv-assets/37156675.jpg" alt="Vale ao pôr do sol"><h3>Além das montanhas</h3><p>Netflix</p></article>
+    <article class="glass pick"><img src="free-my-tv-assets/5182103.jpg" alt="Rua de Tóquio à noite"><h3>Depois da meia-noite</h3><p>Prime Video</p></article>
+    <article class="glass pick"><img src="free-my-tv-assets/27274616.jpg" alt="Sol vermelho sobre o mar"><h3>Quando o sol se põe</h3><p>HBO Max</p></article>
+  </section>
+  <h2 style="top:747px">Favoritos</h2>
+  <section class="favorites" aria-label="Apps de exemplo">
+    <div class="glass tile selected"><img src="free-my-tv-assets/netflix.svg" alt="">Netflix</div>
+    <div class="glass tile"><img src="free-my-tv-assets/prime.png" alt="">Prime Video</div>
+    <div class="glass tile"><img src="free-my-tv-assets/youtube.png" alt="">YouTube</div>
+    <div class="glass tile"><img src="free-my-tv-assets/max.svg" alt="">HBO Max</div>
+    <div class="glass tile"><img src="free-my-tv-assets/spotify.svg" alt="">Spotify</div>
+    <div class="glass tile"><img src="free-my-tv-assets/appletv.svg" alt="">Apple TV</div>
+  </section>
+  <footer>Segure OK para editar os favoritos</footer>
+</main>
+</html>

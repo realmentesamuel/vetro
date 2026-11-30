@@ -67,6 +67,7 @@ namespace Launcher.Tests
 
         private static int Main()
         {
+            FreeMyTvTests.Run();
             SourceSwitchTests.Run();
             T.Run("catalog parses well-formed lines", () =>
             {

@@ -192,8 +192,11 @@ namespace Launcher.Core
         }
 
         /// <summary>Multiplies every pixel by an anti-aliased rounded-square mask.</summary>
-        public static void RoundCorners(uint[] px, int side, int radius)
+        public static void RoundCorners(uint[] px, int side, int radius) => RoundCorners(px, side, side, radius);
+
+        public static void RoundCorners(uint[] px, int width, int height, int radius)
         {
+            radius = Math.Min(radius, Math.Min(width, height) / 2);
             if (radius <= 0) return;
             for (int y = 0; y < radius; y++)
                 for (int x = 0; x < radius; x++)
@@ -204,10 +207,10 @@ namespace Launcher.Core
                     double cov = Math.Max(0.0, Math.Min(1.0, radius - d + 0.5));
                     if (cov >= 1.0) continue;
                     int m = (int)Math.Round(cov * 256);
-                    Mask(px, y * side + x, m);
-                    Mask(px, y * side + (side - 1 - x), m);
-                    Mask(px, (side - 1 - y) * side + x, m);
-                    Mask(px, (side - 1 - y) * side + (side - 1 - x), m);
+                    Mask(px, y * width + x, m);
+                    Mask(px, y * width + (width - 1 - x), m);
+                    Mask(px, (height - 1 - y) * width + x, m);
+                    Mask(px, (height - 1 - y) * width + (width - 1 - x), m);
                 }
         }
 

@@ -122,12 +122,21 @@ namespace Launcher.Core
         public bool Show()
         {
             if (Phase == Phase.Shown || Phase == Phase.Showing) return false;
-            if (Instant) { Phase = Phase.Shown; Presence = 1f; _cascade = false; _enter = CascadeSeconds; SetFocus(FocusTarget); return true; }
+            if (Instant) { ShowImmediately(); return true; }
             // From hidden the items cascade in; turning back from a half-finished hide there is nothing left to stagger.
             _cascade = Phase == Phase.Hidden;
             _enter = _cascade ? 0 : CascadeSeconds;
             Phase = Phase.Showing;
             return true;
+        }
+
+        public void ShowImmediately()
+        {
+            Phase = Phase.Shown;
+            Presence = 1f;
+            _cascade = false;
+            _enter = CascadeSeconds;
+            SetFocus(FocusTarget);
         }
 
         public bool Hide()

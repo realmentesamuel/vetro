@@ -22,6 +22,9 @@ namespace Launcher
         private const int NotificationLevelTop = 40;
         private const int WindowLayer = 900;
         private const int DefaultScreenW = 1920, DefaultScreenH = 1080;
+        private static FreeMyTvView _homeView;
+        private static int _homeOpens, _homeProbeFrames;
+        private static bool _editingHomeFavorites;
 
         // Delegates handed to native code live in static fields so the GC can never collect them.
         private static readonly Efl.EvasCb KeyCb = OnKey;
@@ -587,6 +590,7 @@ namespace Launcher
             // A dock that was closed from the inputs panel opens on the apps again.
             if (_ctl != _appsCtl && !_ctl.IsActive) ActivatePage(_appsCtl, _appsDock);
             if (!_ctl.Show()) { ResetIdle(); return; }
+            if (_homeView != null && _ctl == _appsCtl) ShowFreeMyTv(true);
             // The page may have been put away while its objects were still opaque (a swap to the inputs panel): draw its
             // state for presence 0 before the window is mapped, or one frame can show it whole before the entrance starts.
             _dock.Apply(_ctl);
@@ -600,6 +604,23 @@ namespace Launcher
             StartAnimator();
             ResetIdle();
             AskForLists();   // after the dock is on its way in: an app installed since the lists were written
+        }
+
+        private static void ShowFreeMyTv(bool reset)
+        {
+            if (_homeView == null) return;
+            _appsCtl.ShowImmediately();
+            MoveWindow(0, 0, _screenW, _screenH);
+            _appsDock.SetVisible(false);
+            _homeView.Show(reset);
+            _homeProbeFrames = 2;
+        }
+
+        private static void LeaveFreeMyTv()
+        {
+            if (_homeView == null || !_homeView.Visible) return;
+            _homeView.Hide();
+            MoveWindow(_appsLayout.WinX, _appsLayout.WinY, _appsLayout.WinW, _appsLayout.WinH);
         }
 
         // ------------------------------------------------------------------ lists written again by Vetro (an app installed or removed)
@@ -685,7 +706,7 @@ namespace Launcher
         private static void ReloadLists()
         {
             if (_homeLaunch != null || _appsDock == null) return;
-            if (_moveIndex >= 0 || _rowOkTimer != IntPtr.Zero || _tasksOn) { _reloadPending = true; Log("lists: reload waits until the dock is free"); return; }
+            if (_moveIndex >= 0 || _rowOkTimer != IntPtr.Zero || _tasksOn || (_homeView?.Visible ?? false)) { _reloadPending = true; Log("lists: reload waits until the dock is free"); return; }
             _reloadPending = false;
             AppEntry[] apps = LoadApps(_appsPath), inputs = LoadList(_inputsPath, Catalog.BuiltInInputs), all = LoadList(_allAppsPath, Catalog.BuiltInAllApps);
             bool sameApps = ListWatch.Same(apps, _apps), sameInputs = ListWatch.Same(inputs, _inputs), sameAll = ListWatch.Same(all, _allApps);
@@ -702,6 +723,7 @@ namespace Launcher
             DockLayout appsLayout = _appsLayout, inputsLayout = _inputsLayout, allLayout = _allLayout;
             bool editableBefore = _sourcesEditable;
             _apps = apps; _inputs = inputs; _allApps = all;
+            _homeView?.SetCatalog(_apps, _allApps);
             PageLayouts();
             // The window keeps its size: an unchanged list is laid out exactly as before (as in RebuildPages), so its page is kept. An
             // installed app usually changes All apps alone, and making the apps row and Sources again prepared every icon of them for nothing.
@@ -765,6 +787,7 @@ namespace Launcher
         private static void HideDock()
         {
             if (_moveIndex >= 0) FinishMove(true);   // leaving while a tile is being moved keeps where it is now
+            _editingHomeFavorites = false;
             StopBackWait();
             CancelRowOk();
             _pendingLaunch = null;
@@ -777,7 +800,14 @@ namespace Launcher
                 if (HideCards()) StartAnimator();
                 return;
             }
-            if (_ctl.Hide()) StartAnimator();
+            if (_homeView != null && _homeView.Visible)
+            {
+                _ctl.Vanish();
+                _homeProbeFrames = 0;
+                _probe.Cancel();
+                StartAnimator();
+            }
+            else if (_ctl.Hide()) StartAnimator();
         }
 
         // ------------------------------------------------------------------ task manager page
@@ -852,6 +882,7 @@ namespace Launcher
             if (rise)
             {
                 _ctl.Rise(pop);
+                ShowFreeMyTv(false);
                 _dock.Apply(_ctl);
                 StartAnimator();
                 ResetIdle();
@@ -1100,7 +1131,9 @@ namespace Launcher
         {
             if (ctl == _ctl) return;
             ctl.AdoptVisibility(_ctl, 0.55f);
+            LeaveFreeMyTv();
             ActivatePage(ctl, dock);
+            if (ctl == _appsCtl) ShowFreeMyTv(false);
             _dock.Apply(_ctl);
             StartAnimator();
             ResetIdle();
@@ -1203,6 +1236,7 @@ namespace Launcher
             int wx = _appsLayout.WinX, wy = _appsLayout.WinY, ww = _appsLayout.WinW, wh = _appsLayout.WinH;
             _appsDock.Destroy();
             _apps = apps;
+            _homeView?.SetFavorites(apps);
             PageLayouts();
             if (_appsLayout.WinX == wx && _appsLayout.WinY == wy && _appsLayout.WinW == ww && _appsLayout.WinH == wh)
             {
@@ -1291,7 +1325,17 @@ namespace Launcher
             try
             {
                 if (RowOk.Fire() != HoldResult.Hold || _tasksOn || _ctl != _rowOkPage || !_ctl.IsActive || _ctl.FocusTarget != _rowOkIndex) return 0;
-                if (_ctl == _appsCtl) StartMove(_rowOkIndex); else ToggleInRow(_ctl == _inputsCtl, _rowOkIndex);
+                if (_ctl == _appsCtl)
+                {
+                    if (_homeView != null && _homeView.Visible)
+                    {
+                        _editingHomeFavorites = true;
+                        LeaveFreeMyTv();
+                        _appsDock.SetVisible(true);
+                    }
+                    StartMove(_rowOkIndex);
+                }
+                else ToggleInRow(_ctl == _inputsCtl, _rowOkIndex);
             }
             catch (Exception ex) { Log("row hold: " + ex); }
             return 0;
@@ -1345,11 +1389,13 @@ namespace Launcher
                     FinishMove(false);
                     RebuildPages(fewer, at);
                     SendRow();
+                    ReturnFromHomeEdit();
                     return;
                 case "Return":
                 case "KP_Enter":
                 case "Select":
                     FinishMove(true);
+                    ReturnFromHomeEdit();
                     return;
                 case "Escape":
                 case "XF86Back":
@@ -1367,6 +1413,7 @@ namespace Launcher
                     if (restored && back >= 0) _appsCtl.SetFocus(back);
                     FinishMove(false);
                     if (!restored) RebuildPages(before, back < 0 ? 0 : back);
+                    ReturnFromHomeEdit();
                     return;
                 case "XF86Home":
                 case "XF86Exit":
@@ -1384,7 +1431,18 @@ namespace Launcher
             _appsDock.MovingIndex = -1;
             _appsDock.SetHints(null, null, true);
             StartAnimator();
-            if (changed) SendRow();
+            if (changed)
+            {
+                _homeView?.SetFavorites(_apps);
+                SendRow();
+            }
+        }
+
+        private static void ReturnFromHomeEdit()
+        {
+            if (!_editingHomeFavorites) return;
+            _editingHomeFavorites = false;
+            ShowFreeMyTv(false);
         }
 
         private static bool SameOrder(AppEntry[] a, AppEntry[] b)
@@ -1569,10 +1627,11 @@ namespace Launcher
                     return 0;
                 }
                 more = _ctl.Tick(dt);
-                _dock.Apply(_ctl);
+                if (_homeView == null || !_homeView.Visible) _dock.Apply(_ctl);
                 if (_ctl.Phase == Phase.Hidden && _dockMapped)
                 {
                     Efl.evas_object_hide(_win);
+                    _homeView?.Hide();
                     MarkDock(false);
                     // The fade has already rendered on earlier frames; a slow platform launch cannot freeze it.
                     AppEntry pending = _pendingLaunch;
@@ -1584,6 +1643,7 @@ namespace Launcher
                     HomePictureOff();
                 }
                 else if (_ctl.Phase == Phase.Hidden) Efl.evas_object_hide(_win);
+                if (_homeProbeFrames > 0 && --_homeProbeFrames > 0) more = true;
                 if (_perf) PerfSample(dt, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency, !more);
                 ProbeTick(now, !more);
                 if (more) return 1;
@@ -1731,6 +1791,40 @@ namespace Launcher
         {
             try
             {
+                if (_homeView != null && _homeView.Visible && _ctl.IsActive && key != "XF86Home" && key != "XF86Exit"
+                    && (_homeView.State.Searching || (key != "Escape" && key != "XF86Back")))
+                {
+                    var state = _homeView.State;
+                    if (IsOkKey(key) && !state.Searching && state.Row == 2 && state.Column < state.Favorites.Length)
+                    {
+                        int at = Array.IndexOf(_apps, state.Favorites[state.Column]);
+                        if (RowEdit.IsApp(_apps, at) && RowEdit.CanEdit(_apps))
+                        {
+                            _appsCtl.SetFocus(at);
+                            RowOkDown();
+                            return;
+                        }
+                    }
+                    if (RowOk.IsDown) CancelRowOk();
+                    HomeAction action = state.Key(key, out AppEntry entry);
+                    switch (action)
+                    {
+                        case HomeAction.Apps: OpenAllApps(); break;
+                        case HomeAction.Inputs: OpenInputs(); break;
+                        case HomeAction.Settings:
+                            if (_cards.Length == 0) OpenAllApps();
+                            else { LeaveFreeMyTv(); OpenTasks(); }
+                            break;
+                        case HomeAction.Samsung:
+                            var samsung = Array.Find(_apps, a => a.Slug == "samsunghome");
+                            if (samsung != null) Activate(samsung);
+                            break;
+                        case HomeAction.Launch: Activate(entry); break;
+                        default: _homeView.Render(); break;
+                    }
+                    if (_ctl.IsActive || _tasksOn) ResetIdle();
+                    return;
+                }
                 if (_tasksOn)
                 {
                     // OK on the Task manager is a tap (open) or a hold (close): HoldKey decides on the key's release.
@@ -2305,7 +2399,12 @@ namespace Launcher
                 ArmGuard();
                 return;
             }
-            if (DockActive) HideDock(); else { ProbeBegin("home"); ShowDock(); }
+            if (DockActive) HideDock();
+            else
+            {
+                ProbeBegin(_homeView == null ? "home" : _homeOpens++ == 0 ? "free-my-tv first-home" : "free-my-tv return-home");
+                ShowDock();
+            }
             ArmGuard();
             ProbeHandlerDone();
         }
@@ -2810,6 +2909,19 @@ namespace Launcher
                 SetupInput(args);
 
                 string res = Path.Combine(AppContext.BaseDirectory, "res");
+                if (_homeLaunch == null)
+                {
+                    try
+                    {
+                        var settings = FreeMyTvSettings.Read(Path.Combine(_dir, "free-my-tv.local.conf"));
+                        if (settings.Enabled && File.Exists(Path.Combine(res, "free-my-tv-bg.png")))
+                        {
+                            _homeView = new FreeMyTvView(_win, screenW, screenH, res, Path.Combine(_dir, "free-my-tv-art"), settings);
+                            _homeView.SetCatalog(_apps, _allApps);
+                        }
+                    }
+                    catch (Exception ex) { _homeView = null; Log("free-my-tv initialization: " + ex.GetType().Name); }
+                }
                 string dumpIcons = Arg(args, "--dump-icons");
                 if (dumpIcons != null && Directory.Exists(dumpIcons)) Dock.DumpIconsTo = dumpIcons;
                 // Only what this run can show is built: in custom launcher mode the dock is never drawn (no pages, no cards), and of the
