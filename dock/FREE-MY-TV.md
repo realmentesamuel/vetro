@@ -45,6 +45,8 @@ Os logs do Apps2Samsung apontaram para o canal SDB existente em `26201`. Ele lis
 
 ## Medição na TV
 
+A AU7700 já tinha 10 eventos históricos `perf open home` do Vetro original. O tempo interno estimado até o primeiro quadro teve mediana de **44 ms**, p95 de **152,9 ms** pelo método do posto mais próximo e máximo de **152,9 ms**. O histórico mistura eventos sem identificar partidas a frio e retornos. Ele mede a partir do recebimento do evento pelo launcher, sem incluir todo o percurso do controle à tela.
+
 A abertura a frio e o retorno pelo Home na AU7700 estão pendentes. O log `tvlauncher.log` marca `free-my-tv first-home` para o primeiro Home atendido pelo processo e `free-my-tv return-home` para os seguintes. O campo `to first frame ms` usa dois ciclos do animador como aproximação e mede a partir do recebimento do evento pelo launcher. Use uma gravação de pelo menos 120 fps do controle e da tela para medir o caminho completo, incluindo compositor e tempo anterior ao recebimento do evento.
 
 Faça o mesmo teste no Vetro original e na integração, com o mesmo app em primeiro plano. Registre o primeiro Home após uma reinicialização completa, o Home com o processo já residente e o retorno após abrir um app. Para cada condição, registre pelo menos dez amostras, mediana, p95 e maior valor. Anote também se o botão recebeu foco e o consumo de memória privativa do launcher em repouso, após Home e após carregar os cards. O número aproximado de 5 s veio do relato inicial.
